@@ -42,7 +42,7 @@ def test_daily_goal_is_rescheduled_after_success(tmp_path):
     assert store.complete(goal.id, claimed[1], "Checkpoint diário.", now=instant(2))
     updated = store.get_goal(goal.id)
     assert updated.status == "ACTIVE"
-    assert updated.next_run_at == instant(2) + timedelta(days=1)
+    assert datetime.fromisoformat(updated.next_run_at) == instant(2) + timedelta(days=1)
 
 
 def test_pause_and_resume_are_explicit(tmp_path):
@@ -75,9 +75,9 @@ def test_expired_lease_is_recovered_and_abandoned_run_is_recorded(tmp_path):
     assert recovered is not None
     assert recovered[0].id == goal.id
     history = store.run_history(goal.id)
-    assert history[1]["status"] == "RUNNING"
-    assert history[1]["id"] == recovered[1]
-    assert history[0]["status"] == "ABANDONED"
+    assert history[0]["status"] == "RUNNING"
+    assert history[0]["id"] == recovered[1]
+    assert history[1]["status"] == "ABANDONED"
 
 
 def test_three_failures_pause_goal_and_redact_credentials(tmp_path):
