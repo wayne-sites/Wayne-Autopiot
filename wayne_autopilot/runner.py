@@ -64,7 +64,7 @@ class Autopilot:
                 if not isinstance(result, str) or not result.strip():
                     raise ValueError("O processador não devolveu um checkpoint válido.")
                 self.store.complete(goal.id, run_id, result)
-            except Exception as exc:
+            except Exception as exc:  # noqa: BLE001 - processor failures must become persisted retries.
                 message = f"{type(exc).__name__}: {exc}"
                 self.store.fail(goal.id, run_id, message)
             return True

@@ -8,7 +8,7 @@ import uuid
 from contextlib import contextmanager
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Iterator
+from collections.abc import Iterator
 
 from .models import Goal
 
@@ -24,7 +24,7 @@ def _now(value: datetime | str | None = None) -> datetime:
     if value is None:
         parsed = datetime.now(UTC)
     elif isinstance(value, str):
-        parsed = datetime.fromisoformat(value.replace("Z", "+00:00"))
+        parsed = datetime.fromisoformat(value)
     elif isinstance(value, datetime):
         parsed = value
     else:
@@ -41,11 +41,10 @@ def _iso(value: datetime | str | None = None) -> str:
 def _redact(value: str, limit: int) -> str:
     text = str(value or "")
     for pattern in _REDACT_PATTERNS:
-        text = pattern.sub(
-            lambda match: (match.group(1) + "=[REDACTED]") if pattern.groups >= 2
-            else "[REDACTED]",
-            text,
-        )
+        if pattern.groups >= 2:
+            text = pattern.sub(lambda match: match.group(1) + "=[REDACTED]", text)
+        else:
+            text = pattern.sub("[REDACTED]", text)
     return text.strip()[:limit]
 
 
