@@ -58,14 +58,36 @@ class GoalStore:
     MAX_FAILURES = 3
 
     def __init__(self, database_path: Path | str) -> None:
-        self.database_path = str(database_path)
-        if self.database_path != ":memory:":
+        raw_path = str(database_path)
+        self._shared_memory = raw_path == ":memory:"
+        self._anchor_connection: sqlite3.Connection | None = None
+        if self._shared_memory:
+            # Each plain ":memory:" connection owns a different database. Use a
+            # named shared-cache URI and keep one anchor alive across operations.
+            self.database_path = (
+                f"file:wayne-autopilot-{uuid.uuid4().hex}?mode=memory&cache=shared"
+            )
+            self._anchor_connection = sqlite3.connect(
+                self.database_path,
+                uri=True,
+                timeout=10,
+                isolation_level=None,
+            )
+            self._anchor_connection.execute("PRAGMA foreign_keys = ON")
+            self._anchor_connection.execute("PRAGMA busy_timeout = 10000")
+        else:
+            self.database_path = raw_path
             Path(self.database_path).expanduser().parent.mkdir(parents=True, exist_ok=True)
         self.initialize()
 
     @contextmanager
     def _connect(self) -> Iterator[sqlite3.Connection]:
-        connection = sqlite3.connect(self.database_path, timeout=10, isolation_level=None)
+        connection = sqlite3.connect(
+            self.database_path,
+            uri=self._shared_memory,
+            timeout=10,
+            isolation_level=None,
+        )
         connection.row_factory = sqlite3.Row
         connection.execute("PRAGMA foreign_keys = ON")
         connection.execute("PRAGMA busy_timeout = 10000")
