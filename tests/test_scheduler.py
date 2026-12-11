@@ -121,6 +121,28 @@ def test_invalid_goal_and_cadence_are_rejected(tmp_path):
         store.add_goal("Meta", "x" * 4001)
 
 
+def test_memory_database_persists_across_store_operations():
+    store = GoalStore(":memory:")
+    goal = store.add_goal(
+        "Memória compartilhada",
+        "Verificar a mesma conexão lógica em operações separadas.",
+        "once",
+        now=instant(),
+    )
+
+    restored = store.get_goal(goal.id)
+    assert restored is not None
+    assert restored.title == "Memória compartilhada"
+
+    claimed = store.claim_due(now=instant())
+    assert claimed is not None
+    assert claimed[0].id == goal.id
+    assert store.complete(goal.id, claimed[1], "Checkpoint salvo.", now=instant(1))
+
+    assert store.get_goal(goal.id).status == "COMPLETED"
+    assert store.run_history(goal.id)[0]["result"] == "Checkpoint salvo."
+
+
 def test_completed_result_redacts_known_secret_patterns(tmp_path):
     store = GoalStore(tmp_path / "autopilot.sqlite3")
     goal = store.add_goal("Checkpoint", "Criar um registro seguro.", "once", now=instant())
